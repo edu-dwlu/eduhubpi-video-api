@@ -87,6 +87,21 @@ PROXY_CONF = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                           "resolve_proxy.conf")
 
 
+def _norm_proxy(p):
+    """Normalize proxy strings: accept bp's raw host:port:user:pass form and
+    bare host:port too, returning a URL requests can parse."""
+    p = (p or "").strip()
+    if not p or "://" in p:
+        return p
+    parts = p.split(":", 3)
+    if len(parts) == 4 and parts[1].isdigit():
+        host, port, user, pw = parts
+        return "http://%s:%s@%s:%s" % (user, pw, host, port)
+    if len(parts) == 2 and parts[1].isdigit():
+        return "http://" + p
+    return p
+
+
 def _load_resolve_proxy():
     """File first (edited any time, re-read every call), then env fallback."""
     try:
@@ -94,10 +109,10 @@ def _load_resolve_proxy():
             for line in f:
                 line = line.strip()
                 if line and not line.startswith("#"):
-                    return line
+                    return _norm_proxy(line)
     except OSError:
         pass
-    return os.environ.get("EDUHUBPI_RESOLVE_PROXY", "").strip()
+    return _norm_proxy(os.environ.get("EDUHUBPI_RESOLVE_PROXY", ""))
 
 
 RESOLVE_PROXY = _load_resolve_proxy()  # import-time snapshot (probe scripts)
