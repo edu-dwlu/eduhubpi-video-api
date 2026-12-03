@@ -88,18 +88,29 @@ PROXY_CONF = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 
 def _norm_proxy(p):
-    """Normalize proxy strings: accept bp's raw host:port:user:pass form and
-    bare host:port too, returning a URL requests can parse."""
+    """Normalize any proxy spelling into scheme://[user:pass@]host:port.
+
+    Handles: bp raw host:port:user:pass, the same with an http:// prefix,
+    user:pass@host:port without scheme, bare host:port, trailing slashes,
+    and already-proper URLs (left untouched, path preserved)."""
     p = (p or "").strip()
-    if not p or "://" in p:
+    if not p:
         return p
-    parts = p.split(":", 3)
+    scheme = None
+    if "://" in p:
+        scheme, rest = p.split("://", 1)
+        scheme = scheme.lower() or "http"
+    else:
+        rest = p
+    authority = rest.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
+    if "@" in authority:
+        return p if scheme else "http://" + rest
+    parts = authority.split(":", 3)
     if len(parts) == 4 and parts[1].isdigit():
-        host, port, user, pw = parts
-        return "http://%s:%s@%s:%s" % (user, pw, host, port)
-    if len(parts) == 2 and parts[1].isdigit():
-        return "http://" + p
-    return p
+        authority = "%s:%s@%s:%s" % (parts[2], parts[3], parts[0], parts[1])
+    elif len(parts) > 2:
+        return p   # unrecognized shape — don't guess
+    return "%s://%s" % (scheme or "http", authority)
 
 
 def _load_resolve_proxy():
@@ -117,7 +128,8 @@ def _load_resolve_proxy():
     # _norm_proxy, so we claim them here and disable trust_env on sessions).
     for key in ("EDUHUBPI_RESOLVE_PROXY",
                 "HTTPS_PROXY", "https_proxy",
-                "HTTP_PROXY", "http_proxy"):
+                "HTTP_PROXY", "http_proxy",
+                "ALL_PROXY", "all_proxy"):
         v = os.environ.get(key, "").strip()
         if v:
             return _norm_proxy(v)
