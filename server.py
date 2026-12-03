@@ -488,6 +488,7 @@ def health():
                    refresh=dict(_refresh_stats), jobs=jobs,
                    indexed=indexed, index_stats=dict(_index_stats),
                    breaker_open=breaker_open, stats=dict(av.stats),
+                   resolve_proxy=av.proxy_status(),
                    state={"file": os.path.basename(STATE_FILE),
                           "saved_at": _state_meta.get("saved_at", 0),
                           "restored_cache": _state_meta.get("restored_cache", 0),

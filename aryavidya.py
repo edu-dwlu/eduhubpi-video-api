@@ -112,7 +112,16 @@ def _load_resolve_proxy():
                     return _norm_proxy(line)
     except OSError:
         pass
-    return _norm_proxy(os.environ.get("EDUHUBPI_RESOLVE_PROXY", ""))
+    # env fallback: our var first, then the standard proxy vars (users often
+    # set HTTPS_PROXY/HTTP_PROXY — requests would read those RAW and bypass
+    # _norm_proxy, so we claim them here and disable trust_env on sessions).
+    for key in ("EDUHUBPI_RESOLVE_PROXY",
+                "HTTPS_PROXY", "https_proxy",
+                "HTTP_PROXY", "http_proxy"):
+        v = os.environ.get(key, "").strip()
+        if v:
+            return _norm_proxy(v)
+    return ""
 
 
 RESOLVE_PROXY = _load_resolve_proxy()  # import-time snapshot (probe scripts)
@@ -125,8 +134,22 @@ def _resolve_proxies():
     return {}
 
 
+def proxy_status():
+    """Masked active-proxy endpoint for /api/health (host:port, no creds)."""
+    p = _load_resolve_proxy()
+    if not p:
+        return ""
+    try:
+        u = urllib.parse.urlsplit(p)
+        host = u.hostname or ""
+        return "%s:%d" % (host, u.port) if u.port else host
+    except Exception:
+        return "configured"
+
+
 def _new_session():
     s = requests.Session()
+    s.trust_env = False   # we own proxy selection; ignore raw HTTPS_PROXY etc.
     proxies = _resolve_proxies()
     if proxies:
         s.proxies.update(proxies)
