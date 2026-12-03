@@ -2,7 +2,7 @@
 
 Endpoints:
   GET /api/health
-  GET /api/videos/resolve?video_id=...&batch_id=...[&force=1]
+  GET /api/videos/re?video_id=...&batch_id=...[&force=1]
   GET /api/videos/stream?u=<signed upstream url>   (CORS-safe proxy, playlist rewrite)
   POST /api/index?batch_id=...[&warm=0][&force=1]  (index a batch's lectures)
   GET  /api/index?batch_id=...                     (index status)
@@ -495,7 +495,7 @@ def health():
                           "last_save_at": int(_state_last_save)})
 
 
-@app.get("/api/videos/resolve")
+@app.get("/api/videos/re")
 def resolve():
     video_id = (request.args.get("video_id") or "").strip()
     batch_id = (request.args.get("batch_id") or "").strip()
